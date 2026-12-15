@@ -23,6 +23,27 @@ export default function RegisterPage() {
     const turnstileRef = useRef<TurnstileInstance>(null);
     const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
+    // Waits for the Turnstile token instead of making the user wait before clicking.
+    const getFreshTurnstileToken = async (): Promise<string> => {
+        if (!turnstileRef.current) throw new Error("Account created. Please sign in.");
+        try {
+            return await turnstileRef.current.getResponsePromise(30000, 100);
+        } catch {
+            throw new Error("Account created, but the security check timed out. Please sign in.");
+        }
+    };
+
+    const getTurnstileToken = async (): Promise<string> => {
+        if (!siteKey) return "";
+        if (turnstileToken) return turnstileToken;
+        if (!turnstileRef.current) throw new Error("Security check did not load. Please refresh the page.");
+        try {
+            return await turnstileRef.current.getResponsePromise(30000, 100);
+        } catch {
+            throw new Error("Security check is taking too long. Please try again.");
+        }
+    };
+
     const handleGoogleSignIn = async () => {
         setGoogleLoading(true);
         try {
@@ -55,18 +76,14 @@ export default function RegisterPage() {
             return;
         }
 
-        if (siteKey && !turnstileToken) {
-            setError("Please complete the security check.");
-            return;
-        }
-
         setLoading(true);
 
         try {
+            const token = await getTurnstileToken();
             const res = await fetch("/api/auth/register", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ ...formData, turnstileToken }),
+                body: JSON.stringify({ ...formData, turnstileToken: token }),
             });
 
             const data = await res.json();
@@ -75,10 +92,19 @@ export default function RegisterPage() {
                 throw new Error(data.message || "Something went wrong");
             }
 
+            // Turnstile tokens are single-use: the register call consumed the first one,
+            // so get a fresh token for the automatic sign-in.
+            let loginToken = "";
+            if (siteKey) {
+                setTurnstileToken(null);
+                turnstileRef.current?.reset();
+                loginToken = await getFreshTurnstileToken();
+            }
+
             const Loginres = await signIn("credentials", {
                 email,
                 password,
-                turnstileToken: turnstileToken || "",
+                turnstileToken: loginToken,
                 redirect: false,
             });
 
@@ -110,7 +136,7 @@ export default function RegisterPage() {
                         type="button"
                         disabled={googleLoading || loading}
                         onClick={handleGoogleSignIn}
-                        className="w-full flex items-center justify-center gap-3 px-4 py-2.5 border border-slate-300 rounded-lg text-slate-700 font-medium hover:bg-slate-50 transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
+                        className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-slate-300 rounded-lg text-slate-700 font-medium hover:bg-slate-50 transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
                     >
                         {googleLoading ? (
                             <Loader2 className="animate-spin w-5 h-5" />
@@ -161,7 +187,7 @@ export default function RegisterPage() {
                                 required
                                 value={formData.name}
                                 onChange={handleChange}
-                                className="w-full px-4 py-2 text-black rounded-lg border border-slate-300 bg-white/10 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200 transition-all"
+                                className="w-full px-4 py-3 text-black rounded-lg border border-slate-300 bg-white/10 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200 transition-all"
                                 placeholder="Your Name"
                             />
                         </div>
@@ -174,7 +200,7 @@ export default function RegisterPage() {
                                 required
                                 value={formData.email}
                                 onChange={handleChange}
-                                className="w-full px-4 py-2 text-black rounded-lg border border-slate-300 bg-white/10 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200 transition-all"
+                                className="w-full px-4 py-3 text-black rounded-lg border border-slate-300 bg-white/10 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200 transition-all"
                                 placeholder="your email @gmail.com"
                             />
                         </div>
@@ -186,7 +212,7 @@ export default function RegisterPage() {
                                 type="tel"
                                 value={formData.phone}
                                 onChange={handleChange}
-                                className="w-full px-4 py-2 text-black rounded-lg border border-slate-300 bg-white/10 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200 transition-all"
+                                className="w-full px-4 py-3 text-black rounded-lg border border-slate-300 bg-white/10 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200 transition-all"
                                 placeholder="024XXXXXXX"
                             />
                         </div>
@@ -200,7 +226,7 @@ export default function RegisterPage() {
                                     required
                                     value={formData.password}
                                     onChange={handleChange}
-                                    className="w-full px-4 py-2 text-black rounded-lg border border-slate-300 bg-white/10 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200 transition-all pr-10"
+                                    className="w-full px-4 py-3 text-black rounded-lg border border-slate-300 bg-white/10 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200 transition-all pr-10"
                                     placeholder="Create a password"
                                 />
                                 <button
@@ -242,7 +268,7 @@ export default function RegisterPage() {
                         <button
                             type="submit"
                             disabled={loading || googleLoading}
-                            className="w-full py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                            className="w-full py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
                         >
                             {loading ? <Loader2 className="animate-spin" size={20} /> : "Create Account"}
                         </button>

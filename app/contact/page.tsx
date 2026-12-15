@@ -21,14 +21,21 @@ function ContactPage() {
         triggerOnce: true
     });
 
+    // Waits for the Turnstile token instead of making the user wait before clicking.
+    const getTurnstileToken = async (): Promise<string> => {
+        if (!siteKey) return "";
+        if (turnstileToken) return turnstileToken;
+        if (!turnstileRef.current) throw new Error("Security check did not load. Please refresh the page.");
+        try {
+            return await turnstileRef.current.getResponsePromise(30000, 100);
+        } catch {
+            throw new Error("Security check is taking too long. Please try again.");
+        }
+    };
+
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setError(null);
-
-        if (siteKey && !turnstileToken) {
-            setError("Please complete the security check before sending.");
-            return;
-        }
 
         setSubmitting(true);
 
@@ -36,6 +43,7 @@ function ContactPage() {
         const data = Object.fromEntries(formData.entries());
 
         try {
+            const turnstileToken = await getTurnstileToken();
             const response = await fetch('/api/contact', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -51,8 +59,8 @@ function ContactPage() {
                 turnstileRef.current?.reset();
                 setTurnstileToken(null);
             }
-        } catch (err) {
-            setError("Submission failed. Please try again later.");
+        } catch (err: any) {
+            setError(err?.message || "Submission failed. Please try again later.");
             turnstileRef.current?.reset();
             setTurnstileToken(null);
         } finally {
@@ -77,7 +85,7 @@ function ContactPage() {
                             setTurnstileToken(null);
                             setError(null);
                         }}
-                        className="w-full bg-[#191097] text-white font-semibold py-2 rounded-lg hover:bg-[#0b3eb4] transition-all cursor-pointer"
+                        className="w-full bg-[#191097] text-white font-semibold py-3 rounded-lg hover:bg-[#0b3eb4] transition-all cursor-pointer"
                     >
                         Send Another Message
                     </button>
@@ -108,7 +116,7 @@ function ContactPage() {
                             type="text"
                             name="name"
                             required
-                            className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent transition-all"
+                            className="w-full px-4 py-3 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent transition-all"
                             placeholder="Your Name"
                         />
                     </div>
@@ -120,7 +128,7 @@ function ContactPage() {
                             type="email"
                             name="email"
                             required
-                            className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent transition-all"
+                            className="w-full px-4 py-3 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent transition-all"
                             placeholder="your@email.com"
                         />
                     </div>
@@ -132,7 +140,7 @@ function ContactPage() {
                             name="message"
                             required
                             rows={4}
-                            className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent transition-all"
+                            className="w-full px-4 py-3 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent transition-all"
                             placeholder="How can we help you?"
                         />
                     </div>

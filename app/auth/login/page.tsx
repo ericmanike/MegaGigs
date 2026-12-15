@@ -24,6 +24,18 @@ export default function LoginPage() {
     const turnstileRef = useRef<TurnstileInstance>(null);
     const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
+    // Waits for the Turnstile token instead of making the user wait before clicking.
+    const getTurnstileToken = async (): Promise<string> => {
+        if (!siteKey) return "";
+        if (turnstileToken) return turnstileToken;
+        if (!turnstileRef.current) throw new Error("Security check did not load. Please refresh the page.");
+        try {
+            return await turnstileRef.current.getResponsePromise(30000, 100);
+        } catch {
+            throw new Error("Security check is taking too long. Please try again.");
+        }
+    };
+
     const handleGoogleSignIn = async () => {
         setGoogleLoading(true);
         try {
@@ -38,18 +50,22 @@ export default function LoginPage() {
         e.preventDefault();
         setError("");
 
-        if (siteKey && !turnstileToken) {
-            setError("Please complete the security check.");
+        setLoading(true);
+
+        let token: string;
+        try {
+            token = await getTurnstileToken();
+        } catch (err: any) {
+            setError(err.message);
+            setLoading(false);
             return;
         }
-
-        setLoading(true);
 
         try {
             const res = await signIn("credentials", {
                 email,
                 password,
-                turnstileToken: turnstileToken || "",
+                turnstileToken: token,
                 redirect: false,
             });
 
@@ -61,7 +77,7 @@ export default function LoginPage() {
             } else {
                 window.location.href = callbackUrl;
             }
-        } catch (err: any) {
+        } catch {
             setError("Too many attempts, try again later");
             setLoading(false);
             turnstileRef.current?.reset();
@@ -90,7 +106,7 @@ export default function LoginPage() {
                         type="button"
                         disabled={googleLoading || loading}
                         onClick={handleGoogleSignIn}
-                        className="w-full flex items-center justify-center gap-3 px-4 py-2.5 border border-slate-300 rounded-lg text-slate-700 font-medium hover:bg-slate-50 transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
+                        className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-slate-300 rounded-lg text-slate-700 font-medium hover:bg-slate-50 transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
                     >
                         {googleLoading ? (
                             <Loader2 className="animate-spin w-5 h-5" />
@@ -140,7 +156,7 @@ export default function LoginPage() {
                                 required
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                className="w-full px-4 py-2 text-black rounded-lg border border-slate-300 bg-white/10 placeholder-slate-400     focus:outline-none focus:ring-2 focus:ring-white transition-all"
+                                className="w-full px-4 py-3 text-black rounded-lg border border-slate-300 bg-white/10 placeholder-slate-400     focus:outline-none focus:ring-2 focus:ring-white transition-all"
                                 placeholder="Enter your email"
                             />
                         </div>
@@ -153,7 +169,7 @@ export default function LoginPage() {
                                     required
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
-                                    className="w-full px-4 py-2 text-black rounded-lg border border-slate-300 bg-white/10 placeholder-slate-400     focus:outline-none focus:ring-2 focus:ring-white transition-all pr-10"
+                                    className="w-full px-4 py-3 text-black rounded-lg border border-slate-300 bg-white/10 placeholder-slate-400     focus:outline-none focus:ring-2 focus:ring-white transition-all pr-10"
                                     placeholder="Enter your password"
                                 />
                                 <button
@@ -201,7 +217,7 @@ export default function LoginPage() {
                         <button
                             type="submit"
                             disabled={loading || googleLoading}
-                            className="w-full cursor-pointer py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                            className="w-full cursor-pointer py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
                         >
                             {loading ? <Loader2 className="animate-spin" size={20} /> : "Sign In"}
                         </button>

@@ -24,7 +24,7 @@ export const authOptions: NextAuthOptions = {
                     throw new Error('Please enter an email and password');
                 }
 
-                if (process.env.TURNSTILE_SECRET_KEY && credentials?.turnstileToken) {
+                if (process.env.TURNSTILE_SECRET_KEY) {
                     const isValid = await verifyTurnstileToken(credentials.turnstileToken);
                     if (!isValid) {
                         throw new Error('Security verification failed. Please try again.');

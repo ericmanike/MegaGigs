@@ -18,6 +18,7 @@ export async function verifyTurnstileToken(token?: string | null): Promise<boole
             headers: {
                 "Content-Type": "application/x-www-form-urlencoded",
             },
+            signal: AbortSignal.timeout(8000),
         });
 
         const data = await res.json();
