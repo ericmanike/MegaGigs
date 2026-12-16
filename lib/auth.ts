@@ -6,13 +6,17 @@ import dbConnect from './mongoose';
 import User from '@/models/User';
 import { verifyTurnstileToken } from './turnstile';
 
+// Email/password auth is disabled for now. Set to true to re-enable it
+// (and restore the forms on /auth/login and /auth/register).
+export const EMAIL_PASSWORD_AUTH_ENABLED = false;
+
 export const authOptions: NextAuthOptions = {
     providers: [
         GoogleProvider({
             clientId: process.env.GOOGLE_CLIENT_ID!,
             clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
         }),
-        CredentialsProvider({
+        ...(EMAIL_PASSWORD_AUTH_ENABLED ? [CredentialsProvider({
             name: 'Credentials',
             credentials: {
                 email: { label: 'Email', type: 'email' },
@@ -51,7 +55,7 @@ export const authOptions: NextAuthOptions = {
                     role: user.role,
                 };
             },
-        }),
+        })] : []),
     ],
     callbacks: {
         async signIn({ user, account, profile }) {

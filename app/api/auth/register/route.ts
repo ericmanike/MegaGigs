@@ -2,10 +2,17 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import dbConnect from "@/lib/mongoose";
 import User from "@/models/User";
-import { authOptions } from "@/lib/auth";
+import { EMAIL_PASSWORD_AUTH_ENABLED } from "@/lib/auth";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 
 export async function POST(req: Request) {
+    if (!EMAIL_PASSWORD_AUTH_ENABLED) {
+        return NextResponse.json(
+            { message: "Email sign-up is currently disabled. Please continue with Google." },
+            { status: 403 }
+        );
+    }
+
     try {
         const { name, email, password, phone, turnstileToken } = await req.json();
 

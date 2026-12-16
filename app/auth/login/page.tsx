@@ -1,40 +1,21 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { LogIn, Loader2, Eye, EyeOff, ArrowLeft } from "lucide-react";
-import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
+import { Loader2, ArrowLeft } from "lucide-react";
+import { GoogleIcon } from "@/components/auth/GoogleIcon";
 
+// Email/password sign-in is disabled for now; only Google sign-in is offered.
 export default function LoginPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
 
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [showPassword, setShowPassword] = useState(false);
-    const [error, setError] = useState("");
-    const [loading, setLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
-    const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-    const turnstileRef = useRef<TurnstileInstance>(null);
-    const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-
-    // Waits for the Turnstile token instead of making the user wait before clicking.
-    const getTurnstileToken = async (): Promise<string> => {
-        if (!siteKey) return "";
-        if (turnstileToken) return turnstileToken;
-        if (!turnstileRef.current) throw new Error("Security check did not load. Please refresh the page.");
-        try {
-            return await turnstileRef.current.getResponsePromise(30000, 100);
-        } catch {
-            throw new Error("Security check is taking too long. Please try again.");
-        }
-    };
 
     const handleGoogleSignIn = async () => {
         setGoogleLoading(true);
@@ -43,45 +24,6 @@ export default function LoginPage() {
         } catch (err) {
             console.error("Google sign in error", err);
             setGoogleLoading(false);
-        }
-    };
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setError("");
-
-        setLoading(true);
-
-        let token: string;
-        try {
-            token = await getTurnstileToken();
-        } catch (err: any) {
-            setError(err.message);
-            setLoading(false);
-            return;
-        }
-
-        try {
-            const res = await signIn("credentials", {
-                email,
-                password,
-                turnstileToken: token,
-                redirect: false,
-            });
-
-            if (res?.error) {
-                setError(res.error);
-                setLoading(false);
-                turnstileRef.current?.reset();
-                setTurnstileToken(null);
-            } else {
-                window.location.href = callbackUrl;
-            }
-        } catch {
-            setError("Too many attempts, try again later");
-            setLoading(false);
-            turnstileRef.current?.reset();
-            setTurnstileToken(null);
         }
     };
 
@@ -97,131 +39,19 @@ export default function LoginPage() {
 
             <Card className="w-full max-w-md">
                 <CardHeader className="text-center">
-
                     <CardTitle className="text-2xl text-slate-950 font-bold">Welcome Back</CardTitle>
                     <p className="text-slate-500 text-[10px] mt-2">Sign in to your account to continue</p>
                 </CardHeader>
                 <CardContent>
                     <button
                         type="button"
-                        disabled={googleLoading || loading}
+                        disabled={googleLoading}
                         onClick={handleGoogleSignIn}
                         className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-slate-300 rounded-lg text-slate-700 font-medium hover:bg-slate-50 transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
                     >
-                        {googleLoading ? (
-                            <Loader2 className="animate-spin w-5 h-5" />
-                        ) : (
-                            <svg className="w-5 h-5" viewBox="0 0 24 24">
-                                <path
-                                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                                    fill="#4285F4"
-                                />
-                                <path
-                                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                                    fill="#34A853"
-                                />
-                                <path
-                                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                                    fill="#FBBC05"
-                                />
-                                <path
-                                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 12-4.53z"
-                                    fill="#EA4335"
-                                />
-                            </svg>
-                        )}
+                        {googleLoading ? <Loader2 className="animate-spin w-5 h-5" /> : <GoogleIcon />}
                         {googleLoading ? "Connecting..." : "Continue with Google"}
                     </button>
-
-                    <div className="relative my-6">
-                        <div className="absolute inset-0 flex items-center">
-                            <span className="w-full border-t border-slate-200"></span>
-                        </div>
-                        <div className="relative flex justify-center text-xs uppercase">
-                            <span className="bg-white px-2 text-slate-500">Or </span>
-                        </div>
-                    </div>
-
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        {error && (
-                            <div className="p-3 text-sm text-red-500 bg-red-50 rounded-lg border border-red-100">
-                                {error}
-                            </div>
-                        )}
-
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium text-slate-900">Email</label>
-                            <input
-                                type="email"
-                                required
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                className="w-full px-4 py-3 text-black rounded-lg border border-slate-300 bg-white/10 placeholder-slate-400     focus:outline-none focus:ring-2 focus:ring-white transition-all"
-                                placeholder="Enter your email"
-                            />
-                        </div>
-
-                        <div className="space-y-2">
-                            <label className="text-sm font-medium text-slate-600">Password</label>
-                            <div className="relative">
-                                <input
-                                    type={showPassword ? "text" : "password"}
-                                    required
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    className="w-full px-4 py-3 text-black rounded-lg border border-slate-300 bg-white/10 placeholder-slate-400     focus:outline-none focus:ring-2 focus:ring-white transition-all pr-10"
-                                    placeholder="Enter your password"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword(!showPassword)}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none"
-                                >
-                                    {showPassword ? (
-                                        <EyeOff className="h-5 w-5" />
-                                    ) : (
-                                        <Eye className="h-5 w-5" />
-                                    )}
-                                </button>
-                            </div>
-                        </div>
-
-                        <div className="text-right">
-                            <Link href="/auth/forgot-password" className="text-sm text-slate-700 hover:text-slate-900">
-                                Forgot Password?
-                            </Link>
-                        </div>
-
-                        {siteKey && (
-                            <div className="flex justify-center my-3 min-h-[65px]">
-                                <Turnstile
-                                    ref={turnstileRef}
-                                    siteKey={siteKey}
-                                    onSuccess={(token) => {
-                                        setTurnstileToken(token);
-                                        setError("");
-                                    }}
-                                    onError={(err) => {
-                                        setTurnstileToken(null);
-                                        if (String(err) === "110200") {
-                                            setError("Turnstile Error 110200: 'localhost' is not in your allowed domains in the Cloudflare Turnstile dashboard.");
-                                        } else {
-                                            setError(`Security verification failed to load (Error ${err}).`);
-                                        }
-                                    }}
-                                    onExpire={() => setTurnstileToken(null)}
-                                />
-                            </div>
-                        )}
-
-                        <button
-                            type="submit"
-                            disabled={loading || googleLoading}
-                            className="w-full cursor-pointer py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
-                        >
-                            {loading ? <Loader2 className="animate-spin" size={20} /> : "Sign In"}
-                        </button>
-                    </form>
 
                     <p className="text-center mt-6 text-sm text-slate-500">
                         Don't have an account?{" "}
